@@ -393,6 +393,9 @@
       }
       .seg button.on{ background:var(--surface); color:var(--text); box-shadow:0 1px 3px rgba(20,24,60,.14); }
       :root[data-theme="dark"] .seg button.on{ box-shadow:inset 0 0 0 1px var(--border); }
+      /* 五档推理强度：字更小一点，别把「自动/关/低/中/高」挤成两行 */
+      .seg-5 button{ font-size:13px; padding:8px 2px; }
+      .saver-only[hidden]{ display:none; }
       /* ---------- 迁移 ---------- */
       .import-actions{ display:flex; flex-wrap:wrap; gap:8px; }
       .import-actions .btn{ flex:1 1 120px; min-width:0; }
@@ -586,7 +589,48 @@
       <div class="field">
         <label for="tempRange">随机性 Temperature：<span id="tempVal">1.0</span> <span class="sub-label">（越低越严谨，越高越发散）</span></label>
         <input type="range" id="tempRange" min="0" max="2" step="0.1" value="1" />
+        <p class="hint" style="margin-top:6px;margin-bottom:0;opacity:.78">聊天 0.7、写代码/算题 0.2、写文案 1.0 左右比较合适；深度思考模型基本不吃这个参数。</p>
       </div>
+
+      <div class="field">
+        <label>推理强度 <span class="sub-label">（让模型自己想多久）</span></label>
+        <div class="seg seg-5" id="reasonSeg" role="group" aria-label="推理强度">
+          <button type="button" data-reason="auto">自动</button>
+          <button type="button" data-reason="off">关</button>
+          <button type="button" data-reason="low">低</button>
+          <button type="button" data-reason="medium">中</button>
+          <button type="button" data-reason="high">高</button>
+        </div>
+        <p class="hint" id="reasonHint" style="margin-top:8px;margin-bottom:0;opacity:.78"></p>
+      </div>
+
+      <hr class="settings-divider" />
+      <h3 class="section-title">省 Token</h3>
+      <p class="section-hint">对话越长，每次请求都要把整段历史重新发一遍——这是 token 消耗的大头。开启后只带最近若干条，超长消息会截断，还能给单次回答加上限。</p>
+      <div class="field">
+        <label>省 Token 模式</label>
+        <div class="seg" id="saverSeg" role="group" aria-label="省 Token 模式">
+          <button type="button" data-saver="off">关闭</button>
+          <button type="button" data-saver="on">开启</button>
+        </div>
+      </div>
+      <div class="field saver-only" id="ctxField">
+        <label for="ctxRange">只带最近 <span id="ctxVal">20</span> 条消息 <span class="sub-label">（4–100，越多越准、越费）</span></label>
+        <input type="range" id="ctxRange" min="4" max="100" step="2" value="20" />
+      </div>
+      <div class="field saver-only" id="maxOutField">
+        <label for="maxOutSelect">单次回答上限 <span class="sub-label">（max_tokens，防止一口气写太长）</span></label>
+        <select id="maxOutSelect">
+          <option value="0">不限</option>
+          <option value="512">512 tokens（很短）</option>
+          <option value="1024">1024 tokens（推荐）</option>
+          <option value="2048">2048 tokens</option>
+        </select>
+      </div>
+      <div class="import-actions">
+        <button type="button" class="btn btn-ghost" id="ctxOptimizeBtn">一键省 Token（只带最近 10 条）</button>
+      </div>
+      <p class="hint" id="saverHint" style="margin-top:8px;margin-bottom:0;opacity:.78"></p>
 
       <hr class="settings-divider" />
       <h3 class="section-title">记忆</h3>
@@ -625,8 +669,8 @@
       </div>
       <p class="hint" id="importResult" style="margin-top:8px"></p>
 
-      <p class="hint" style="margin-bottom:0">Key 和对话记录都只保存在这台设备的浏览器本地，不会存到任何服务器；请求由你的浏览器直连 DeepSeek 官方接口。另：DeepSeek 对话 API 本身不提供联网搜索，开启「联网搜索」后发送时会提醒你，回答仍来自模型本身。</p>
-      <p class="hint" style="margin-top:6px;margin-bottom:0;opacity:.72">第三方客户端，非 DeepSeek 官方出品 · 版本 2.6 · Key 以明文保存在本机应用数据里，别把手机或备份随便交给别人</p>
+      <p class="hint" style="margin-bottom:0">Key 和对话记录都只保存在这台设备的浏览器本地，不会存到任何服务器；请求由你的浏览器直连你选的服务商接口。联网搜索靠服务商自己的能力（千问 / 智谱 / OpenRouter），DeepSeek 官方接口没有这项能力。</p>
+      <p class="hint" style="margin-top:6px;margin-bottom:0;opacity:.72">第三方客户端，非 DeepSeek 官方出品 · 版本 2.7 · Key 以明文保存在本机应用数据里，别把手机或备份随便交给别人</p>
 
       <div id="testResult"></div>
       <p class="hint" id="testHint" style="margin-top:0;opacity:.78">「识别并连接」会依次用这把 Key 请求候选平台的 /models 做鉴权校验（只发 Key，不发对话内容），认出是哪家后自动填好接口地址并载入它全部可用模型。</p>
@@ -683,6 +727,10 @@
           provider: "auto", detecting: false,
           preset: "deepseek-chat", customModel: "", temperature: 1.0,
           deepThink: false, webSearch: false, memory: "", theme: "system",
+          /* 推理强度：auto 交给服务商默认，off/low/medium/high 显式下发 */
+          reasoning: "auto",
+          /* 省 Token 插件：只带最近 ctxWindow 条、截断超长消息、限制输出长度 */
+          saveTokens: false, ctxWindow: 20, maxOut: 0,
           models: BUILTIN_MODELS.slice(), modelsFetched: false, modelsLoading: false, modelsError: "",
           conversations: [], currentId: null,
           streaming: false, abortCtrl: null
@@ -713,6 +761,8 @@
             apiKey: state.apiKey, baseUrl: state.baseUrl, preset: state.preset,
             provider: state.provider,
             customModel: state.customModel, temperature: state.temperature, deepThink: state.deepThink,
+            reasoning: state.reasoning,
+            saveTokens: state.saveTokens, ctxWindow: state.ctxWindow, maxOut: state.maxOut,
             memory: state.memory, theme: state.theme
           });
         }
@@ -823,6 +873,10 @@
             if(typeof s.customModel === "string") state.customModel = s.customModel;
             if(typeof s.temperature === "number") state.temperature = s.temperature;
             if(typeof s.deepThink === "boolean") state.deepThink = s.deepThink;
+            if(s.reasoning === "auto" || s.reasoning === "off" || s.reasoning === "low" || s.reasoning === "medium" || s.reasoning === "high") state.reasoning = s.reasoning;
+            if(typeof s.saveTokens === "boolean") state.saveTokens = s.saveTokens;
+            if(typeof s.ctxWindow === "number" && s.ctxWindow >= 4) state.ctxWindow = Math.min(100, Math.round(s.ctxWindow));
+            if(typeof s.maxOut === "number" && s.maxOut >= 0) state.maxOut = s.maxOut;
             if(typeof s.memory === "string") state.memory = s.memory;
             if(s.theme === "light" || s.theme === "dark" || s.theme === "system") state.theme = s.theme;
           }
@@ -1101,12 +1155,21 @@
           r._text = tx; r._head = head;
           return r;
         }
+        function fmtTokens(n){
+          if(!n) return "0";
+          if(n < 1000) return String(n);
+          return (n / 1000).toFixed(n < 10000 ? 1 : 0) + "k";
+        }
         function metaText(s){
           var parts = [];
           if(s.latency && s.latency >= 50) parts.push("首字 " + (s.latency / 1000).toFixed(1) + "s");
           if(s.total >= 300) parts.push("共 " + (s.total / 1000).toFixed(1) + "s");
           if(s.total >= 300 && s.chars) parts.push(Math.round(s.chars / (s.total / 1000)) + " 字/秒");
           if(s.chars) parts.push(s.chars + " 字");
+          if(s.tokens) parts.push("约 " + fmtTokens(s.tokens) + " tokens");
+          if(s.sentTokens) parts.push("本轮发出约 " + fmtTokens(s.sentTokens));
+          if(s.omitted) parts.push("省 token 略去 " + s.omitted + " 条");
+          else if(s.truncated) parts.push("省 token 截断 " + s.truncated + " 条");
           return parts.join(" · ");
         }
         function actionsEl(m, isLast){
@@ -1385,6 +1448,9 @@
           populateModelSelect();
           populateProviderSelect();
           syncSearchChip();
+          syncReasoningUI();
+          syncSaverUI();
+          applyReasoningChoice(false);   // 服务商变了的话，把模型和档位重新对齐（不弹提示）
           $("apiKeyInput").value = state.apiKey;
           $("baseUrlInput").value = state.baseUrl;
           $("presetModel").value = effectiveModel();
@@ -1680,6 +1746,43 @@
             applyTheme(); persistSettings();
             toast(state.theme === "system" ? "主题跟随系统" : (state.theme === "dark" ? "已切换到深色" : "已切换到浅色"));
           });
+          /* 推理强度：改档位立即生效并持久化；没有档位参数的服务商顺便换模型 */
+          var rseg = $("reasonSeg");
+          if(rseg) rseg.addEventListener("click", function(e){
+            var b = (e.target && e.target.closest) ? e.target.closest("button[data-reason]") : null;
+            if(!b) return;
+            state.reasoning = b.getAttribute("data-reason") || "auto";
+            persistSettings();
+            applyReasoningChoice(true);
+          });
+          /* 省 Token：开关 / 窗口大小 / 输出上限，都是改完立刻存 */
+          var sseg = $("saverSeg");
+          if(sseg) sseg.addEventListener("click", function(e){
+            var b = (e.target && e.target.closest) ? e.target.closest("button[data-saver]") : null;
+            if(!b) return;
+            state.saveTokens = (b.getAttribute("data-saver") === "on");
+            persistSettings(); syncSaverUI();
+            toast(state.saveTokens ? "省 Token 已开启：只带最近 " + state.ctxWindow + " 条" : "省 Token 已关闭：恢复完整上下文");
+          });
+          var crange = $("ctxRange");
+          if(crange) crange.addEventListener("input", function(){
+            $("ctxVal").textContent = crange.value;
+          });
+          if(crange) crange.addEventListener("change", function(){
+            state.ctxWindow = Math.max(4, Math.min(100, Number(crange.value) || 20));
+            persistSettings(); syncSaverUI();
+          });
+          var mout = $("maxOutSelect");
+          if(mout) mout.addEventListener("change", function(){
+            state.maxOut = Number(mout.value) || 0;
+            persistSettings(); syncSaverUI();
+          });
+          var optBtn = $("ctxOptimizeBtn");
+          if(optBtn) optBtn.addEventListener("click", function(){
+            state.saveTokens = true; state.ctxWindow = 10;
+            persistSettings(); syncSaverUI();
+            toast("已改为只带最近 10 条（本地聊天记录不动）", 3200);
+          });
           var fileInput = $("importFile"), fileBtn = $("importFileBtn");
           if(fileBtn && fileInput){
             fileBtn.addEventListener("click", function(){ fileInput.click(); });
@@ -1854,6 +1957,80 @@
             body.plugins = [{ id: "web" }];
           }
           return mode;
+        }
+        /* ---------- 推理强度（reasoning effort）：让用户自己选「想多久」 ----------
+           各家参数不统一，有档位可调的只有这三家；其余家（含 DeepSeek 官方）
+           没有档位参数，只能靠换模型（deepseek-chat ↔ deepseek-reasoner），
+           所以那种情况下选「低/中/高」会顺手切到思考模型、选「关」切回普通模型。 */
+        var REASONING_TARGETS = { dashscope:"千问", zhipu:"智谱", openrouter:"OpenRouter" };
+        function reasoningMode(){
+          var b = String(state.baseUrl || ""), p = state.provider || "";
+          if(p === "dashscope" || p === "dashscope-intl" || /dashscope/i.test(b)) return "dashscope";
+          if(p === "zhipu" || /bigmodel\.cn/i.test(b)) return "zhipu";
+          if(p === "openrouter" || /openrouter\.ai/i.test(b)) return "openrouter";
+          return "";
+        }
+        function reasoningLevel(){ return state.reasoning || "auto"; }
+        /* 把档位翻译成各家认的请求参数；auto 什么都不加，交给平台默认 */
+        function applyReasoningParams(body){
+          var mode = reasoningMode(), lv = reasoningLevel();
+          if(!mode || lv === "auto") return "";
+          var on = lv !== "off";
+          if(mode === "dashscope"){
+            body.enable_thinking = on;
+            if(on) body.thinking_budget = lv === "low" ? 1024 : (lv === "medium" ? 4096 : 16384);
+          } else if(mode === "zhipu"){
+            body.thinking = { type: on ? "enabled" : "disabled" };
+          } else if(mode === "openrouter"){
+            body.reasoning = on ? { effort: lv } : { enabled: false };
+          }
+          return mode;
+        }
+        function reasoningHintText(){
+          var mode = reasoningMode(), lv = reasoningLevel();
+          if(mode){
+            if(lv === "auto") return "「自动」不额外下发参数，跟着 " + (REASONING_TARGETS[mode] || mode) + " 的默认行为走。";
+            if(lv === "off") return "会明确告诉 " + (REASONING_TARGETS[mode] || mode) + " 不要思考（不加思考预算）。";
+            if(mode === "dashscope") return "千问会收到 thinking_budget = " + (lv === "low" ? 1024 : lv === "medium" ? 4096 : 16384) + "（越高想得越久、越费 token）。";
+            if(mode === "openrouter") return "OpenRouter 会收到 reasoning.effort = " + lv + "。";
+            return "智谱会收到 thinking = enabled（GLM 本身不细分预算，靠模型自己决定想多久）。";
+          }
+          return "当前服务商没有推理档位参数，只能靠模型区分：选「低/中/高」会切到深度思考模型，选「关」切回普通模型。";
+        }
+        function switchThinkModel(want){
+          var target = null;
+          for(var i = 0; i < state.models.length; i++){
+            if(!!state.models[i].think === want){ target = state.models[i]; break; }
+          }
+          if(!target) return false;
+          state.preset = target.id; state.customModel = "";
+          var ci = $("customModel"); if(ci) ci.value = "";
+          syncModelUI(); renderModelMenu();
+          return true;
+        }
+        function applyReasoningChoice(notify){
+          var lv = reasoningLevel();
+          if(reasoningMode() || lv === "auto"){ syncReasoningUI(); return; }
+          var want = lv !== "off";
+          if(currentThink() === want){ syncReasoningUI(); return; }
+          var ok = switchThinkModel(want);
+          syncReasoningUI();
+          if(notify){
+            if(!ok) toast("当前没有可用的" + (want ? "深度思考" : "普通") + "模型，档位记下了但这次只能用现有模型", 4200);
+            else toast("已切到 " + effectiveModel() + (want ? "（深度思考）" : "（普通模型）"), 2600);
+          }
+        }
+        function syncReasoningUI(){
+          var seg = $("reasonSeg");
+          if(seg && seg.querySelectorAll){
+            var bs = seg.querySelectorAll("button[data-reason]");
+            for(var i=0;i<bs.length;i++){
+              var on = (bs[i].getAttribute("data-reason") || "auto") === reasoningLevel();
+              bs[i].classList.toggle("on", on);
+              bs[i].setAttribute("aria-pressed", on ? "true" : "false");
+            }
+          }
+          var h = $("reasonHint"); if(h) h.textContent = reasoningHintText();
         }
         /* 换服务商 / 拉完模型后，把搜索按钮的状态和提示对齐 */
         function syncSearchChip(){
@@ -2247,6 +2424,103 @@
           if(!blocks.length) blocks.push({ type: "text", text: "（我发了一张图片）" });
           return { role: m.role, content: blocks };
         }
+
+        /* ---------- 省 Token 插件 ----------
+           三件事，按收益从大到小：
+             1) 滑动窗口：长对话最费的不是这一问，而是每次都要把整段历史重发一遍
+             2) 单条截断：粘过一次的大段代码/日志，之后每一轮都在重发它
+             3) 输出上限：max_tokens 兜住「越写越停不下来」
+           估算按 chars/1.6，只用来给人看个量级，不追求精确（中文实际比这更省）。 */
+        var CHARS_PER_TOKEN = 1.6;
+        var SAVE_MSG_MAX_CHARS = 4000;   // 单条超过这个长度就截断
+        var SAVE_MSG_HEAD = 3000;
+        var SAVE_MSG_TAIL = 800;
+
+        var TokenSaver = {
+          estimate: function(text){
+            var s = typeof text === "string" ? text : "";
+            return Math.max(0, Math.round(s.length / CHARS_PER_TOKEN));
+          },
+          /* 只数文本（图片 base64 不算 token，数进去会吓人） */
+          estimateMessages: function(list){
+            var n = 0;
+            (list || []).forEach(function(m){
+              if(!m) return;
+              if(typeof m.content === "string") n += m.content.length;
+              else if(Array.isArray(m.content)){
+                m.content.forEach(function(b){ if(b && b.type === "text" && typeof b.text === "string") n += b.text.length; });
+              }
+            });
+            return Math.max(0, Math.round(n / CHARS_PER_TOKEN));
+          },
+          /* 返回 { messages, dropped, truncated }；没开就原样返回 */
+          prepare: function(messages){
+            var out = { messages: messages, dropped: 0, truncated: 0 };
+            if(!state.saveTokens) return out;
+            var list = messages.slice();
+            var sys = null;
+            if(list.length && list[0] && list[0].role === "system"){ sys = list[0]; list = list.slice(1); }
+            var trunc = 0;
+            list = list.map(function(m){
+              if(!m || typeof m.content !== "string") return m;
+              if(m.content.length <= SAVE_MSG_MAX_CHARS) return m;
+              trunc++;
+              var cut = m.content.length - SAVE_MSG_HEAD - SAVE_MSG_TAIL;
+              return {
+                role: m.role,
+                content: m.content.slice(0, SAVE_MSG_HEAD) + "\n…（为了省 token 省略了中间 " + cut + " 字）…\n" + m.content.slice(-SAVE_MSG_TAIL)
+              };
+            });
+            var dropped = 0;
+            var wins = Math.max(4, Math.min(100, Math.round(state.ctxWindow || 20)));
+            if(list.length > wins){
+              dropped = list.length - wins;
+              list = list.slice(-wins);
+            }
+            if(dropped > 0){
+              var note = {
+                role: "system",
+                content: "（更早的 " + dropped + " 条对话为了省 token 没有带上；如果用户说到之前聊过的内容，直接说看不到那段就好。）"
+              };
+              list = (sys ? [sys, note] : [note]).concat(list);
+            } else if(sys){
+              list = [sys].concat(list);
+            }
+            out.messages = list; out.dropped = dropped; out.truncated = trunc;
+            return out;
+          },
+          limitOutput: function(body){
+            if(!state.saveTokens) return body;
+            var n = Number(state.maxOut) || 0;
+            if(n > 0) body.max_tokens = n;
+            return body;
+          }
+        };
+        function syncSaverUI(){
+          var seg = $("saverSeg");
+          if(seg && seg.querySelectorAll){
+            var bs = seg.querySelectorAll("button[data-saver]");
+            for(var i=0;i<bs.length;i++){
+              var on = (bs[i].getAttribute("data-saver") === "on") === !!state.saveTokens;
+              bs[i].classList.toggle("on", on);
+              bs[i].setAttribute("aria-pressed", on ? "true" : "false");
+            }
+          }
+          var cf = $("ctxField"), mf = $("maxOutField");
+          if(cf) cf.hidden = !state.saveTokens;
+          if(mf) mf.hidden = !state.saveTokens;
+          var cr = $("ctxRange"); if(cr) cr.value = state.ctxWindow;
+          var cv = $("ctxVal"); if(cv) cv.textContent = state.ctxWindow;
+          var mo = $("maxOutSelect"); if(mo) mo.value = String(Number(state.maxOut) || 0);
+          var h = $("saverHint");
+          if(h){
+            h.textContent = state.saveTokens
+              ? ("已开启：每次只带最近 " + state.ctxWindow + " 条消息，单条超过 " + SAVE_MSG_MAX_CHARS + " 字会截断" +
+                 (Number(state.maxOut) ? "，回答最多 " + state.maxOut + " tokens" : "") +
+                 "。需要完整上下文的长任务可以临时关掉。")
+              : "关闭时每次都会把整段历史发过去：上下文最完整，也最费 token。";
+          }
+        }
         inputEl.addEventListener("input", function(){ autoGrow(); followComposer(); scheduleDraft(); });
         inputEl.addEventListener("focus", function(){ setTimeout(followComposer, 260); });
         inputEl.addEventListener("keydown", function(e){
@@ -2358,6 +2632,9 @@
           if(state.memory && state.memory.trim()){
             apiMsgs.unshift({ role:"system", content: state.memory.trim() });
           }
+          /* 省 Token：裁掉旧历史、截断超长单条。返回的 dropped/truncated 会写进消息脚注。 */
+          var saved = TokenSaver.prepare(apiMsgs);
+          apiMsgs = saved.messages;
 
           var tStart = nowMs(), tFirst = 0;
           state.streaming = true; updateSend();
@@ -2376,20 +2653,29 @@
               am.stats = {
                 latency: tFirst ? Math.round(tFirst - tStart) : 0,
                 total: Math.round(tEnd - tStart),
-                chars: (am.content || "").length
+                chars: (am.content || "").length,
+                tokens: TokenSaver.estimate(am.content),
+                sentTokens: TokenSaver.estimateMessages(apiMsgs),
+                omitted: saved.dropped,
+                truncated: saved.truncated
               };
             }
             renderAll(); updateSend();
           }
 
-          /* 请求体：联网搜索按服务商加参数。有的兼容实现不认这些字段会回 400，
+          /* 请求体：联网搜索 / 推理档位按服务商加参数。有的兼容实现不认这些字段会回 400，
              那就退回普通请求重来一次，别让用户看到一条红字。 */
           function baseBody(){
-            return { model: effectiveModel(), messages: apiMsgs, temperature: state.temperature, stream: true };
+            var b = { model: effectiveModel(), messages: apiMsgs, temperature: state.temperature, stream: true };
+            TokenSaver.limitOutput(b);
+            return b;
           }
           var smode = state.webSearch ? searchMode() : "";
+          var rmode = reasoningMode();
           var firstBody = baseBody();
           if(smode) applySearchParams(firstBody);
+          if(rmode) applyReasoningParams(firstBody);
+          var rich = !!(smode || rmode);
 
           function request(payload, isRetry){
             ctrl = new AbortController(); state.abortCtrl = ctrl;
@@ -2402,8 +2688,10 @@
               if(!res.ok){
                 return res.text().then(function(t){
                   var code = res.status;
-                  if(!isRetry && smode && (code === 400 || code === 422)){
-                    am.searchNote = "这家服务商不认联网搜索参数，已按普通模式回答";
+                  if(!isRetry && rich && (code === 400 || code === 422)){
+                    am.searchNote = smode
+                      ? "这家服务商不认联网搜索/推理参数，已按普通模式回答"
+                      : "这家服务商不认推理档位参数，已按默认模式回答";
                     return request(baseBody(), true);
                   }
                   throw new Error(httpErr(code, t));
